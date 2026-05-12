@@ -1,0 +1,517 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Terraform azurerm Practice</title>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#0f0f0f;--surface:#1a1a1a;--surface2:#222;--border:#2a2a2a;
+  --text:#e0e0e0;--muted:#555;--correct:#4ec9a0;--incorrect:#f47067;
+  --pending:#444;--accent:#4a9eff;--purple:#c586c0;--warn:#e5a945;
+}
+body{background:var(--bg);color:var(--text);font-family:'Segoe UI',system-ui,sans-serif;min-height:100vh;display:flex;flex-direction:column;align-items:center;padding:28px 16px;}
+.wrap{width:100%;max-width:920px;}
+header{text-align:center;margin-bottom:24px;}
+header h1{font-size:22px;font-weight:500;margin-bottom:6px;}
+header p{font-size:14px;color:var(--muted);}
+.filter-bar{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;margin-bottom:20px;}
+.f-btn{font-size:12px;padding:5px 12px;border-radius:20px;border:1px solid var(--border);background:var(--surface);color:var(--muted);cursor:pointer;transition:all .15s;}
+.f-btn:hover{color:var(--text);border-color:#444;}
+.f-btn.active{background:var(--accent);color:#fff;border-color:var(--accent);}
+.stats{display:flex;gap:10px;margin-bottom:16px;}
+.stat{flex:1;background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:12px;text-align:center;}
+.stat-num{font-size:22px;font-weight:500;color:var(--text);}
+.stat-label{font-size:11px;color:var(--muted);margin-top:2px;}
+.rank-val{font-size:22px;font-weight:500;color:var(--accent);}
+.progress-bar{height:3px;background:var(--border);border-radius:2px;margin-bottom:20px;overflow:hidden;}
+.progress-fill{height:100%;background:var(--accent);border-radius:2px;transition:width .4s ease;}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:28px;margin-bottom:16px;}
+.card-meta{display:flex;align-items:center;gap:10px;margin-bottom:16px;}
+.card-tag{font-size:11px;font-weight:500;padding:3px 10px;border-radius:20px;background:#1e2a3a;color:var(--accent);}
+.card-num{font-size:12px;color:var(--muted);margin-left:auto;}
+.card-prompt{font-size:16px;line-height:1.6;color:var(--text);margin-bottom:20px;}
+.block-area{background:#0a0a0a;border:1px solid var(--border);border-radius:8px;overflow:hidden;font-family:'Cascadia Code','Fira Code','Consolas',monospace;font-size:13px;margin-bottom:16px;}
+.block-header{padding:8px 14px;background:#151515;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;}
+.block-header span{font-size:11px;color:var(--muted);}
+.block-header .prog-label{color:var(--accent);}
+.lines-container{padding:14px 18px;display:flex;flex-direction:column;gap:2px;}
+.line-row{display:flex;align-items:flex-start;gap:10px;min-height:22px;}
+.line-num{color:#444;font-size:12px;width:20px;text-align:right;flex-shrink:0;padding-top:2px;user-select:none;}
+.line-display{flex:1;display:flex;flex-wrap:wrap;}
+.char{display:inline-block;white-space:pre;}
+.char.correct{color:var(--correct);}
+.char.incorrect{color:var(--incorrect);background:rgba(244,112,103,.15);border-radius:2px;}
+.char.pending{color:var(--pending);}
+.char.cursor{border-left:2px solid var(--accent);}
+.line-done{color:var(--correct);}
+.line-upcoming{color:#333;}
+.block-area.hidden .line-done{color:transparent;background:var(--correct);border-radius:2px;}
+.block-area.hidden .char.correct{color:transparent;background:var(--correct);border-radius:2px;}
+.block-area.hidden .char.incorrect{color:transparent;background:var(--incorrect);border-radius:2px;}
+.block-area.hidden .char.pending{color:transparent;background:var(--pending);border-radius:2px;}
+.block-area.hidden .line-upcoming{color:transparent;background:#333;border-radius:2px;}
+.input-area{padding:12px 18px;border-top:1px solid var(--border);}
+.input-label{font-size:11px;color:var(--muted);margin-bottom:6px;text-transform:uppercase;letter-spacing:.8px;}
+#lineInput{width:100%;background:#111;border:1px solid #333;border-radius:6px;padding:8px 12px;color:var(--text);font-family:'Cascadia Code','Fira Code','Consolas',monospace;font-size:13px;outline:none;transition:border-color .15s;caret-color:var(--accent);}
+#lineInput:focus{border-color:#555;}
+#lineInput.err{border-color:var(--incorrect);}
+#lineInput.done{border-color:var(--correct);}
+#lineInput.shake{animation:shake .3s ease;}
+@keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+.hint{font-size:12px;min-height:18px;margin-top:6px;color:var(--muted);}
+.hint.err{color:var(--incorrect);}
+.hint.ok{color:var(--correct);}
+.actions{display:flex;gap:10px;margin-top:16px;align-items:center;}
+.btn{padding:9px 18px;border-radius:8px;border:1px solid var(--border);background:var(--surface2);color:var(--text);font-size:13px;font-weight:500;cursor:pointer;transition:all .15s;}
+.btn:hover{border-color:#555;background:#2a2a2a;}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff;}
+.btn.primary:hover{background:#3a8eef;}
+.btn.muted{font-size:12px;color:var(--muted);background:transparent;border-color:transparent;}
+.btn.muted:hover{color:var(--text);border-color:var(--border);background:var(--surface2);}
+.btn-skip{margin-left:auto;}
+.rank-toast{position:fixed;top:28px;left:50%;transform:translateX(-50%);background:var(--accent);color:#fff;font-size:14px;font-weight:500;padding:10px 24px;border-radius:24px;opacity:0;pointer-events:none;transition:opacity .3s;z-index:999;}
+.rank-toast.show{opacity:1;}
+.restart-bar{text-align:center;margin-top:8px;}
+.done{display:none;text-align:center;padding:48px 0;}
+.done h2{font-size:24px;font-weight:500;margin-bottom:10px;}
+.done p{color:var(--muted);font-size:15px;margin-bottom:28px;}
+</style>
+</head>
+<body>
+<div class="rank-toast" id="rankToast"></div>
+<div class="wrap">
+  <header>
+    <h1>Terraform <span style="color:var(--purple)">azurerm</span> Practice</h1>
+    <p>Type each line of the resource block and press Enter to advance</p>
+  </header>
+
+  <div class="filter-bar" id="filterBar"></div>
+
+  <div class="stats">
+    <div class="stat"><div class="stat-num" id="sDone">0</div><div class="stat-label">Completed</div></div>
+    <div class="stat"><div class="stat-num" id="sRem">0</div><div class="stat-label">Remaining</div></div>
+    <div class="stat"><div class="rank-val" id="sRank">Intern</div></div>
+  </div>
+  <div class="progress-bar"><div class="progress-fill" id="progFill"></div></div>
+
+  <div id="quizArea">
+    <div class="card">
+      <div class="card-meta">
+        <span class="card-tag" id="catTag">—</span>
+        <span class="card-num" id="cardNum"></span>
+      </div>
+      <div class="card-prompt" id="promptText"></div>
+      <div class="block-area" id="blockArea">
+        <div class="block-header">
+          <span id="blockFile">main.tf</span>
+          <span class="prog-label" id="lineProgress">Line 1 of 1</span>
+        </div>
+        <div class="lines-container" id="linesContainer"></div>
+        <div class="input-area">
+          <div class="input-label">Type the current line →</div>
+          <input type="text" id="lineInput" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="Start typing...">
+          <div class="hint" id="hint"></div>
+        </div>
+      </div>
+      <div class="actions">
+        <button class="btn primary" id="nextBtn" style="display:none" onclick="nextCard()">Next →</button>
+        <button class="btn muted" id="hideBtn" onclick="toggleHide()">Hide answer</button>
+        <button class="btn muted btn-skip" onclick="skipCard()">Skip →</button>
+      </div>
+    </div>
+    <div class="restart-bar">
+      <button class="btn muted" onclick="restartCategory()">↺ Restart this category</button>
+    </div>
+  </div>
+
+  <div class="done" id="doneScreen">
+    <h2>✓ Done!</h2>
+    <p id="doneMsg"></p>
+    <button class="btn primary" onclick="resetAll()">Restart all</button>
+  </div>
+</div>
+
+<script>
+const STORAGE_KEY = 'tf_azurerm_completed';
+const FILTER_KEY  = 'tf_azurerm_filter';
+
+const ranks = [
+  {min:0,  title:"Intern"},
+  {min:5,  title:"Junior Engineer"},
+  {min:10, title:"Mid-level Engineer"},
+  {min:16, title:"Senior Engineer"},
+  {min:22, title:"Staff Engineer"},
+  {min:28, title:"Principal Engineer"},
+  {min:34, title:"Distinguished Engineer"},
+  {min:40, title:"Terraform Wizard"},
+  {min:46, title:"Terraform Wizard 🧙"},
+];
+function getRank(n){ return [...ranks].reverse().find(r=>n>=r.min).title; }
+
+const allCards = [
+  // Provider & Core
+  {cat:"Provider & Core",prompt:"Configure the azurerm provider with the required_providers block and features block.",lines:['terraform {','  required_providers {','    azurerm = {','      source  = "hashicorp/azurerm"','      version = "~> 3.0"','    }','  }','}','','provider "azurerm" {','  features {}','}']},
+  {cat:"Provider & Core",prompt:"Declare two input variables: location (default 'East US') and a resource name prefix.",lines:['variable "location" {','  type    = string','  default = "East US"','}','','variable "prefix" {','  type = string','}']},
+  {cat:"Provider & Core",prompt:"Define an output that exposes the ID of a resource group named 'main'.",lines:['output "resource_group_id" {','  value = azurerm_resource_group.main.id','}']},
+  {cat:"Provider & Core",prompt:"Define a local value that builds a name tag by joining var.prefix and 'prod' with a hyphen.",lines:['locals {','  name_prefix = "${var.prefix}-prod"','}']},
+  {cat:"Provider & Core",prompt:"Declare a sensitive string variable for a database password with no default.",lines:['variable "db_password" {','  type      = string','  sensitive = true','}']},
+  {cat:"Provider & Core",prompt:"Define a map variable for tags with a default containing environment and owner keys.",lines:['variable "tags" {','  type = map(string)','  default = {','    environment = "dev"','    owner       = "platform-team"','  }','}']},
+  {cat:"Provider & Core",prompt:"Use a terraform_remote_state data source to read outputs from a networking state file in Azure Blob Storage.",lines:['data "terraform_remote_state" "network" {','  backend = "azurerm"','  config = {','    resource_group_name  = "rg-tfstate"','    storage_account_name = "sttfstate"','    container_name       = "tfstate"','    key                  = "network.tfstate"','  }','}']},
+
+  // Resource Groups
+  {cat:"Resource Groups",prompt:"Create a resource group named 'main' using variables for name and location.",lines:['resource "azurerm_resource_group" "main" {','  name     = var.prefix','  location = var.location','}']},
+  {cat:"Resource Groups",prompt:"Create a resource group with a tag of environment = production.",lines:['resource "azurerm_resource_group" "main" {','  name     = "rg-production"','  location = "East US"','','  tags = {','    environment = "production"','  }','}']},
+
+  // Networking
+  {cat:"Networking",prompt:"Create a virtual network with address space 10.0.0.0/16 referencing the main resource group.",lines:['resource "azurerm_virtual_network" "main" {','  name                = "vnet-main"','  address_space       = ["10.0.0.0/16"]','  location            = azurerm_resource_group.main.location','  resource_group_name = azurerm_resource_group.main.name','}']},
+  {cat:"Networking",prompt:"Create a subnet inside the main vnet with address prefix 10.0.1.0/24.",lines:['resource "azurerm_subnet" "main" {','  name                 = "subnet-main"','  resource_group_name  = azurerm_resource_group.main.name','  virtual_network_name = azurerm_virtual_network.main.name','  address_prefixes     = ["10.0.1.0/24"]','}']},
+  {cat:"Networking",prompt:"Create a public IP address with dynamic allocation in the main resource group.",lines:['resource "azurerm_public_ip" "main" {','  name                = "pip-main"','  location            = azurerm_resource_group.main.location','  resource_group_name = azurerm_resource_group.main.name','  allocation_method   = "Dynamic"','}']},
+  {cat:"Networking",prompt:"Create a network interface attached to the main subnet with dynamic private IP allocation.",lines:['resource "azurerm_network_interface" "main" {','  name                = "nic-main"','  location            = azurerm_resource_group.main.location','  resource_group_name = azurerm_resource_group.main.name','','  ip_configuration {','    name                          = "internal"','    subnet_id                     = azurerm_subnet.main.id','    private_ip_address_allocation = "Dynamic"','  }','}']},
+  {cat:"Networking",prompt:"Create a network security group with one inbound rule allowing SSH on port 22.",lines:['resource "azurerm_network_security_group" "main" {','  name                = "nsg-main"','  location            = azurerm_resource_group.main.location','  resource_group_name = azurerm_resource_group.main.name','','  security_rule {','    name                       = "allow-ssh"','    priority                   = 100','    direction                  = "Inbound"','    access                     = "Allow"','    protocol                   = "Tcp"','    source_port_range          = "*"','    destination_port_range     = "22"','    source_address_prefix      = "*"','    destination_address_prefix = "*"','  }','}']},
+  {cat:"Networking",prompt:"Associate an NSG with a subnet using azurerm_subnet_network_security_group_association.",lines:['resource "azurerm_subnet_network_security_group_association" "main" {','  subnet_id                 = azurerm_subnet.main.id','  network_security_group_id = azurerm_network_security_group.main.id','}']},
+  {cat:"Networking",prompt:"Create a static public IP address with Standard SKU.",lines:['resource "azurerm_public_ip" "static" {','  name                = "pip-static"','  location            = azurerm_resource_group.main.location','  resource_group_name = azurerm_resource_group.main.name','  allocation_method   = "Static"','  sku                 = "Standard"','}']},
+  {cat:"Networking",prompt:"Create an application gateway subnet and a dedicated subnet for the backend pool.",lines:['resource "azurerm_subnet" "agw" {','  name                 = "subnet-agw"','  resource_group_name  = azurerm_resource_group.main.name','  virtual_network_name = azurerm_virtual_network.main.name','  address_prefixes     = ["10.0.2.0/24"]','}','','resource "azurerm_subnet" "backend" {','  name                 = "subnet-backend"','  resource_group_name  = azurerm_resource_group.main.name','  virtual_network_name = azurerm_virtual_network.main.name','  address_prefixes     = ["10.0.3.0/24"]','}']},
+
+  // Virtual Machines
+  {cat:"Virtual Machines",prompt:"Create a Linux VM using Ubuntu 20.04, Standard_B1s size, with password auth disabled.",lines:['resource "azurerm_linux_virtual_machine" "main" {','  name                = "vm-main"','  resource_group_name = azurerm_resource_group.main.name','  location            = azurerm_resource_group.main.location','  size                = "Standard_B1s"','  admin_username      = "adminuser"','','  disable_password_authentication = true','','  network_interface_ids = [','    azurerm_network_interface.main.id,','  ]','','  admin_ssh_key {','    username   = "adminuser"','    public_key = file("~/.ssh/id_rsa.pub")','  }','','  os_disk {','    caching              = "ReadWrite"','    storage_account_type = "Standard_LRS"','  }','','  source_image_reference {','    publisher = "Canonical"','    offer     = "UbuntuServer"','    sku       = "20_04-lts"','    version   = "latest"','  }','}']},
+  {cat:"Virtual Machines",prompt:"Create a Windows VM with Standard_B2s size, specifying admin username and password.",lines:['resource "azurerm_windows_virtual_machine" "main" {','  name                = "vm-windows"','  resource_group_name = azurerm_resource_group.main.name','  location            = azurerm_resource_group.main.location','  size                = "Standard_B2s"','  admin_username      = "adminuser"','  admin_password      = var.admin_password','','  network_interface_ids = [','    azurerm_network_interface.main.id,','  ]','','  os_disk {','    caching              = "ReadWrite"','    storage_account_type = "Standard_LRS"','  }','','  source_image_reference {','    publisher = "MicrosoftWindowsServer"','    offer     = "WindowsServer"','    sku       = "2019-Datacenter"','    version   = "latest"','  }','}']},
+  {cat:"Virtual Machines",prompt:"Create a managed disk of 128GB Premium_LRS type and attach it to an existing Linux VM.",lines:['resource "azurerm_managed_disk" "data" {','  name                 = "disk-data"','  location             = azurerm_resource_group.main.location','  resource_group_name  = azurerm_resource_group.main.name','  storage_account_type = "Premium_LRS"','  create_option        = "Empty"','  disk_size_gb         = 128','}','','resource "azurerm_virtual_machine_data_disk_attachment" "data" {','  managed_disk_id    = azurerm_managed_disk.data.id','  virtual_machine_id = azurerm_linux_virtual_machine.main.id','  lun                = 0','  caching            = "ReadWrite"','}']},
+  {cat:"Virtual Machines",prompt:"Create a VM scale set with 2 instances using Ubuntu and a Standard_B1s SKU.",lines:['resource "azurerm_linux_virtual_machine_scale_set" "main" {','  name                = "vmss-main"','  resource_group_name = azurerm_resource_group.main.name','  location            = azurerm_resource_group.main.location','  sku                 = "Standard_B1s"','  instances           = 2','  admin_username      = "adminuser"','','  admin_ssh_key {','    username   = "adminuser"','    public_key = file("~/.ssh/id_rsa.pub")','  }','','  source_image_reference {','    publisher = "Canonical"','    offer     = "UbuntuServer"','    sku       = "20_04-lts"','    version   = "latest"','  }','','  os_disk {','    storage_account_type = "Standard_LRS"','    caching              = "ReadWrite"','  }','','  network_interface {','    name    = "nic"','    primary = true','    ip_configuration {','      name      = "internal"','      primary   = true','      subnet_id = azurerm_subnet.main.id','    }','  }','}']},
+
+  // Storage
+  {cat:"Storage",prompt:"Create a storage account with LRS replication and standard tier.",lines:['resource "azurerm_storage_account" "main" {','  name                     = "stmainaccount"','  resource_group_name      = azurerm_resource_group.main.name','  location                 = azurerm_resource_group.main.location','  account_tier             = "Standard"','  account_replication_type = "LRS"','}']},
+  {cat:"Storage",prompt:"Create a blob container with private access inside an existing storage account.",lines:['resource "azurerm_storage_container" "main" {','  name                  = "container-main"','  storage_account_name  = azurerm_storage_account.main.name','  container_access_type = "private"','}']},
+  {cat:"Storage",prompt:"Create a file share with 50GB quota inside an existing storage account.",lines:['resource "azurerm_storage_share" "main" {','  name                 = "share-main"','  storage_account_name = azurerm_storage_account.main.name','  quota                = 50','}']},
+  {cat:"Storage",prompt:"Configure the azurerm backend to store Terraform state in an Azure Blob Storage container.",lines:['terraform {','  backend "azurerm" {','    resource_group_name  = "rg-tfstate"','    storage_account_name = "sttfstate"','    container_name       = "tfstate"','    key                  = "prod.terraform.tfstate"','  }','}']},
+
+  // Key Vault
+  {cat:"Key Vault",prompt:"Create a Key Vault with standard SKU using the current client tenant ID from the azurerm data source.",lines:['data "azurerm_client_config" "current" {}','','resource "azurerm_key_vault" "main" {','  name                = "kv-main"','  location            = azurerm_resource_group.main.location','  resource_group_name = azurerm_resource_group.main.name','  tenant_id           = data.azurerm_client_config.current.tenant_id','  sku_name            = "standard"','}']},
+  {cat:"Key Vault",prompt:"Add a Key Vault access policy granting get and list secret permissions to the current client.",lines:['resource "azurerm_key_vault_access_policy" "main" {','  key_vault_id = azurerm_key_vault.main.id','  tenant_id    = data.azurerm_client_config.current.tenant_id','  object_id    = data.azurerm_client_config.current.object_id','','  secret_permissions = [','    "Get",','    "List",','  ]','}']},
+  {cat:"Key Vault",prompt:"Store a secret named 'db-password' in an existing Key Vault.",lines:['resource "azurerm_key_vault_secret" "db_password" {','  name         = "db-password"','  value        = var.db_password','  key_vault_id = azurerm_key_vault.main.id','}']},
+
+  // App Service
+  {cat:"App Service",prompt:"Create a Linux App Service Plan with a B1 SKU.",lines:['resource "azurerm_service_plan" "main" {','  name                = "asp-main"','  resource_group_name = azurerm_resource_group.main.name','  location            = azurerm_resource_group.main.location','  os_type             = "Linux"','  sku_name            = "B1"','}']},
+  {cat:"App Service",prompt:"Create a Linux web app using Python 3.11 on the existing service plan.",lines:['resource "azurerm_linux_web_app" "main" {','  name                = "app-main"','  resource_group_name = azurerm_resource_group.main.name','  location            = azurerm_resource_group.main.location','  service_plan_id     = azurerm_service_plan.main.id','','  site_config {','    application_stack {','      python_version = "3.11"','    }','  }','}']},
+  {cat:"App Service",prompt:"Create a deployment slot named 'staging' for an existing Linux web app.",lines:['resource "azurerm_linux_web_app_slot" "staging" {','  name           = "staging"','  app_service_id = azurerm_linux_web_app.main.id','','  site_config {}','}']},
+  {cat:"App Service",prompt:"Set two app settings on an existing Linux web app using azurerm_app_service_source_control is unavailable — use app_settings block instead.",lines:['resource "azurerm_linux_web_app" "main" {','  name                = "app-main"','  resource_group_name = azurerm_resource_group.main.name','  location            = azurerm_resource_group.main.location','  service_plan_id     = azurerm_service_plan.main.id','','  app_settings = {','    NODE_ENV   = "production"','    PORT       = "8080"','  }','','  site_config {}','}']},
+
+  // Databases
+  {cat:"Databases",prompt:"Create an Azure SQL Server with SQL authentication using admin login and password variables.",lines:['resource "azurerm_mssql_server" "main" {','  name                         = "sql-main"','  resource_group_name          = azurerm_resource_group.main.name','  location                     = azurerm_resource_group.main.location','  version                      = "12.0"','  administrator_login          = var.sql_admin','  administrator_login_password = var.sql_password','}']},
+  {cat:"Databases",prompt:"Create an Azure SQL Database at S1 tier on an existing SQL server.",lines:['resource "azurerm_mssql_database" "main" {','  name      = "sqldb-main"','  server_id = azurerm_mssql_server.main.id','  sku_name  = "S1"','}']},
+  {cat:"Databases",prompt:"Create an Azure PostgreSQL Flexible Server with version 14 and GeneralPurpose SKU.",lines:['resource "azurerm_postgresql_flexible_server" "main" {','  name                   = "psql-main"','  resource_group_name    = azurerm_resource_group.main.name','  location               = azurerm_resource_group.main.location','  version                = "14"','  administrator_login    = var.db_admin','  administrator_password = var.db_password','  sku_name               = "GP_Standard_D2s_v3"','  storage_mb             = 32768','}']},
+  {cat:"Databases",prompt:"Create an Azure Cosmos DB account with the SQL API and session consistency level.",lines:['resource "azurerm_cosmosdb_account" "main" {','  name                = "cosmos-main"','  location            = azurerm_resource_group.main.location','  resource_group_name = azurerm_resource_group.main.name','  offer_type          = "Standard"','  kind                = "GlobalDocumentDB"','  consistency_policy {','    consistency_level = "Session"','  }','  geo_location {','    location          = azurerm_resource_group.main.location','    failover_priority = 0','  }','}']},
+  {cat:"Databases",prompt:"Create a Cosmos DB SQL database and container with a partition key of /userId.",lines:['resource "azurerm_cosmosdb_sql_database" "main" {','  name                = "db-main"','  resource_group_name = azurerm_resource_group.main.name','  account_name        = azurerm_cosmosdb_account.main.name','}','','resource "azurerm_cosmosdb_sql_container" "main" {','  name                = "container-main"','  resource_group_name = azurerm_resource_group.main.name','  account_name        = azurerm_cosmosdb_account.main.name','  database_name       = azurerm_cosmosdb_sql_database.main.name','  partition_key_path  = "/userId"','}']},
+  {cat:"Databases",prompt:"Create an Azure Cache for Redis with Basic C1 SKU.",lines:['resource "azurerm_redis_cache" "main" {','  name                = "redis-main"','  location            = azurerm_resource_group.main.location','  resource_group_name = azurerm_resource_group.main.name','  capacity            = 1','  family              = "C"','  sku_name            = "Basic"','}']},
+
+  // AKS
+  {cat:"AKS",prompt:"Create an AKS cluster with a default node pool of 2 Standard_D2_v2 nodes.",lines:['resource "azurerm_kubernetes_cluster" "main" {','  name                = "aks-main"','  location            = azurerm_resource_group.main.location','  resource_group_name = azurerm_resource_group.main.name','  dns_prefix          = "aksmain"','','  default_node_pool {','    name       = "default"','    node_count = 2','    vm_size    = "Standard_D2_v2"','  }','','  identity {','    type = "SystemAssigned"','  }','}']},
+  {cat:"AKS",prompt:"Add a second node pool named 'workerpool' to an existing AKS cluster with autoscaling enabled between 1 and 5 nodes.",lines:['resource "azurerm_kubernetes_cluster_node_pool" "worker" {','  name                  = "workerpool"','  kubernetes_cluster_id = azurerm_kubernetes_cluster.main.id','  vm_size               = "Standard_D2_v2"','  enable_auto_scaling   = true','  min_count             = 1','  max_count             = 5','}']},
+
+  // Container / ACR
+  {cat:"Containers & ACR",prompt:"Create an Azure Container Registry with Standard SKU.",lines:['resource "azurerm_container_registry" "main" {','  name                = "acrMain"','  resource_group_name = azurerm_resource_group.main.name','  location            = azurerm_resource_group.main.location','  sku                 = "Standard"','}']},
+  {cat:"Containers & ACR",prompt:"Create an Azure Container Registry and enable the admin user.",lines:['resource "azurerm_container_registry" "main" {','  name                = "acrMain"','  resource_group_name = azurerm_resource_group.main.name','  location            = azurerm_resource_group.main.location','  sku                 = "Standard"','  admin_enabled       = true','}']},
+  {cat:"Containers & ACR",prompt:"Create an Azure Container Instance running an nginx image with 1 CPU and 1.5GB memory, exposed on port 80.",lines:['resource "azurerm_container_group" "main" {','  name                = "aci-main"','  location            = azurerm_resource_group.main.location','  resource_group_name = azurerm_resource_group.main.name','  ip_address_type     = "Public"','  os_type             = "Linux"','','  container {','    name   = "nginx"','    image  = "nginx:latest"','    cpu    = 1','    memory = 1.5','','    ports {','      port     = 80','      protocol = "TCP"','    }','  }','}']},
+
+  // IAM & Identity
+  {cat:"IAM & Identity",prompt:"Create a user-assigned managed identity in the main resource group.",lines:['resource "azurerm_user_assigned_identity" "main" {','  name                = "id-main"','  location            = azurerm_resource_group.main.location','  resource_group_name = azurerm_resource_group.main.name','}']},
+  {cat:"IAM & Identity",prompt:"Assign the Contributor role to a managed identity scoped to the main resource group.",lines:['resource "azurerm_role_assignment" "contributor" {','  scope                = azurerm_resource_group.main.id','  role_definition_name = "Contributor"','  principal_id         = azurerm_user_assigned_identity.main.principal_id','}']},
+  {cat:"IAM & Identity",prompt:"Assign the AcrPull role to an AKS cluster's kubelet identity so it can pull from ACR.",lines:['resource "azurerm_role_assignment" "acr_pull" {','  principal_id                     = azurerm_kubernetes_cluster.main.kubelet_identity[0].object_id','  role_definition_name             = "AcrPull"','  scope                            = azurerm_container_registry.main.id','  skip_service_principal_aad_check = true','}']},
+
+  // Monitor & Alerting
+  {cat:"Monitor & Alerting",prompt:"Create a Log Analytics workspace with a 30-day retention period.",lines:['resource "azurerm_log_analytics_workspace" "main" {','  name                = "log-main"','  location            = azurerm_resource_group.main.location','  resource_group_name = azurerm_resource_group.main.name','  retention_in_days   = 30','}']},
+  {cat:"Monitor & Alerting",prompt:"Create a diagnostic setting that sends a VM's metrics and logs to a Log Analytics workspace.",lines:['resource "azurerm_monitor_diagnostic_setting" "main" {','  name                       = "diag-main"','  target_resource_id         = azurerm_linux_virtual_machine.main.id','  log_analytics_workspace_id = azurerm_log_analytics_workspace.main.id','','  metric {','    category = "AllMetrics"','    enabled  = true','  }','}']},
+  {cat:"Monitor & Alerting",prompt:"Create a metric alert that fires when average CPU on a VM exceeds 90% over 5 minutes.",lines:['resource "azurerm_monitor_metric_alert" "cpu" {','  name                = "alert-high-cpu"','  resource_group_name = azurerm_resource_group.main.name','  scopes              = [azurerm_linux_virtual_machine.main.id]','  description         = "Alert when CPU exceeds 90%"','','  criteria {','    metric_namespace = "Microsoft.Compute/virtualMachines"','    metric_name      = "Percentage CPU"','    aggregation      = "Average"','    operator         = "GreaterThan"','    threshold        = 90','  }','','  window_size        = "PT5M"','  frequency          = "PT1M"','}']},
+
+  // Service Bus & Event
+  {cat:"Service Bus & Events",prompt:"Create a Service Bus namespace with Standard SKU.",lines:['resource "azurerm_servicebus_namespace" "main" {','  name                = "sb-main"','  location            = azurerm_resource_group.main.location','  resource_group_name = azurerm_resource_group.main.name','  sku                 = "Standard"','}']},
+  {cat:"Service Bus & Events",prompt:"Create a Service Bus queue inside an existing namespace.",lines:['resource "azurerm_servicebus_queue" "main" {','  name         = "queue-main"','  namespace_id = azurerm_servicebus_namespace.main.id','}']},
+  {cat:"Service Bus & Events",prompt:"Create an Event Hub namespace and an Event Hub with 2 partitions.",lines:['resource "azurerm_eventhub_namespace" "main" {','  name                = "evhns-main"','  location            = azurerm_resource_group.main.location','  resource_group_name = azurerm_resource_group.main.name','  sku                 = "Standard"','  capacity            = 1','}','','resource "azurerm_eventhub" "main" {','  name                = "evh-main"','  namespace_name      = azurerm_eventhub_namespace.main.name','  resource_group_name = azurerm_resource_group.main.name','  partition_count     = 2','  message_retention   = 1','}']},
+];
+
+const categories = ['All', ...new Set(allCards.map(c=>c.cat))];
+let activeFilter = 'All';
+let deck = [];
+let idx = 0;
+let completedIds = new Set();
+let currentLineIdx = 0;
+let blockDone = false;
+let answerHidden = false;
+let prevRank = getRank(0);
+
+function save(){
+  try{
+    localStorage.setItem(STORAGE_KEY, JSON.stringify([...completedIds]));
+    localStorage.setItem(FILTER_KEY, activeFilter);
+  }catch(e){}
+}
+function load(){
+  try{
+    const f = localStorage.getItem(FILTER_KEY);
+    const c = localStorage.getItem(STORAGE_KEY);
+    if(!c) return false;
+    activeFilter = f || 'All';
+    completedIds = new Set(JSON.parse(c));
+    prevRank = getRank(completedIds.size);
+    return true;
+  }catch(e){ return false; }
+}
+
+function showRankToast(title){
+  const el = document.getElementById('rankToast');
+  el.textContent = '🎖 Rank up: ' + title;
+  el.classList.add('show');
+  setTimeout(()=>el.classList.remove('show'), 2500);
+}
+
+function getFiltered(){ return activeFilter==='All' ? [...allCards] : allCards.filter(c=>c.cat===activeFilter); }
+function shuffle(a){ for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]; } return a; }
+function cardId(card){ return card.prompt; }
+
+function buildDeck(){
+  const filtered = getFiltered();
+  const incomplete = filtered.filter(c=>!completedIds.has(cardId(c)));
+  const complete   = filtered.filter(c=> completedIds.has(cardId(c)));
+  deck = [...shuffle(incomplete), ...complete];
+  idx = 0;
+}
+
+function updateStats(){
+  const filtered = getFiltered();
+  const doneInFilter = filtered.filter(c=>completedIds.has(cardId(c))).length;
+  const rem = filtered.length - doneInFilter;
+  document.getElementById('sDone').textContent = doneInFilter;
+  document.getElementById('sRem').textContent  = rem;
+  document.getElementById('sRank').textContent = getRank(completedIds.size);
+  document.getElementById('progFill').style.width = (completedIds.size / allCards.length * 100) + '%';
+}
+
+function buildFilters(){
+  const bar = document.getElementById('filterBar');
+  bar.innerHTML = '';
+  categories.forEach(cat=>{
+    const b = document.createElement('button');
+    b.className = 'f-btn' + (cat===activeFilter?' active':'');
+    b.textContent = cat;
+    b.onclick = ()=>{
+      activeFilter = cat;
+      buildFilters();
+      buildDeck();
+      resetCardState();
+      renderCard();
+      updateStats();
+    };
+    bar.appendChild(b);
+  });
+}
+
+function renderLines(){
+  const card = deck[idx];
+  const lines = card.lines;
+  const container = document.getElementById('linesContainer');
+  container.innerHTML = '';
+  document.getElementById('lineProgress').textContent =
+    blockDone ? '✓ Complete' : `Line ${currentLineIdx+1} of ${lines.length}`;
+
+  const typed = document.getElementById('lineInput').value || '';
+
+  lines.forEach((line,li)=>{
+    const row = document.createElement('div');
+    row.className = 'line-row';
+    const num = document.createElement('div');
+    num.className = 'line-num';
+    num.textContent = li+1;
+    const disp = document.createElement('div');
+    disp.className = 'line-display';
+
+    if(li < currentLineIdx){
+      const s = document.createElement('span');
+      s.className = 'line-done';
+      s.style.fontFamily = 'inherit';
+      s.textContent = line==='' ? ' ' : line;
+      disp.appendChild(s);
+    } else if(li === currentLineIdx && !blockDone){
+      const maxLen = Math.max(line.length, typed.length);
+      for(let ci=0; ci<maxLen; ci++){
+        const ch = document.createElement('span');
+        const exp = line[ci];
+        const got = typed[ci];
+        if(exp===undefined){
+          ch.className='char incorrect';
+          ch.textContent=got;
+        } else if(got===undefined){
+          ch.className='char pending'+(ci===typed.length?' cursor':'');
+          ch.textContent=exp===' '?'\u00a0':exp;
+        } else {
+          ch.className='char '+(got===exp?'correct':'incorrect');
+          ch.textContent=exp===' '?'\u00a0':exp;
+        }
+        disp.appendChild(ch);
+      }
+      if(line.length===0){
+        const blank=document.createElement('span');
+        blank.className='char pending cursor';
+        blank.textContent='\u00a0';
+        disp.appendChild(blank);
+      }
+    } else {
+      const s = document.createElement('span');
+      s.className = li===currentLineIdx && blockDone ? 'line-done' : 'line-upcoming';
+      s.style.fontFamily='inherit';
+      s.textContent = line===''?' ':line;
+      disp.appendChild(s);
+    }
+
+    row.appendChild(num);
+    row.appendChild(disp);
+    container.appendChild(row);
+  });
+}
+
+function resetCardState(){
+  currentLineIdx=0; blockDone=false;
+  document.getElementById('lineInput').value='';
+  document.getElementById('lineInput').className='';
+  document.getElementById('lineInput').disabled=false;
+  document.getElementById('lineInput').placeholder='Start typing...';
+  document.getElementById('hint').textContent='';
+  document.getElementById('hint').className='hint';
+  document.getElementById('nextBtn').style.display='none';
+}
+
+function renderCard(){
+  while(idx < deck.length && completedIds.has(cardId(deck[idx]))) idx++;
+  if(idx >= deck.length){ showDone(); return; }
+
+  const card = deck[idx];
+  document.getElementById('catTag').textContent = card.cat;
+  document.getElementById('cardNum').textContent = (idx+1)+' / '+deck.length;
+  document.getElementById('promptText').textContent = card.prompt;
+  resetCardState();
+  renderLines();
+  document.getElementById('lineInput').focus();
+  updateStats();
+}
+
+document.getElementById('lineInput').addEventListener('input', ()=>{
+  if(blockDone) return;
+  renderLines();
+  const typed = document.getElementById('lineInput').value;
+  const exp = deck[idx].lines[currentLineIdx];
+  const hasErr = [...typed].some((ch,i)=>ch!==exp[i]);
+  document.getElementById('lineInput').className = hasErr ? 'err' : '';
+});
+
+document.getElementById('lineInput').addEventListener('keydown', e=>{
+  if(e.key!=='Enter') return;
+  e.preventDefault();
+  if(blockDone){ nextCard(); return; }
+
+  const card = deck[idx];
+  const lines = card.lines;
+  const inp = document.getElementById('lineInput');
+  const typed = inp.value;
+  const expected = lines[currentLineIdx];
+
+  if(typed!==expected){
+    inp.classList.add('shake');
+    setTimeout(()=>inp.classList.remove('shake'),300);
+    document.getElementById('hint').textContent = expected===''
+      ? 'This is an empty line — just press Enter with nothing typed'
+      : `Expected: ${expected}`;
+    document.getElementById('hint').className='hint err';
+    return;
+  }
+
+  document.getElementById('hint').textContent='';
+  document.getElementById('hint').className='hint';
+  currentLineIdx++;
+  inp.value='';
+  inp.className='';
+
+  if(currentLineIdx>=lines.length){
+    blockDone=true;
+    completedIds.add(cardId(card));
+    inp.disabled=true;
+    inp.placeholder='Block complete! Press Enter or click Next.';
+    inp.className='done';
+    document.getElementById('hint').textContent='✓ Correct! Press Enter or click Next.';
+    document.getElementById('hint').className='hint ok';
+    document.getElementById('nextBtn').style.display='inline-block';
+    renderLines();
+    const newRank = getRank(completedIds.size);
+    if(newRank!==prevRank){ showRankToast(newRank); prevRank=newRank; }
+    updateStats();
+    save();
+  } else {
+    renderLines();
+  }
+});
+
+function nextCard(){
+  idx++;
+  while(idx<deck.length && completedIds.has(cardId(deck[idx]))) idx++;
+  if(idx>=deck.length){ showDone(); return; }
+  resetCardState();
+  renderCard();
+}
+
+function skipCard(){
+  const card = deck.splice(idx,1)[0];
+  deck.push(card);
+  if(idx>=deck.length) idx=0;
+  resetCardState();
+  renderCard();
+}
+
+function toggleHide(){
+  answerHidden=!answerHidden;
+  document.getElementById('blockArea').classList.toggle('hidden',answerHidden);
+  document.getElementById('hideBtn').textContent=answerHidden?'Show answer':'Hide answer';
+}
+
+function restartCategory(){
+  getFiltered().forEach(c=>completedIds.delete(cardId(c)));
+  buildDeck();
+  resetCardState();
+  document.getElementById('quizArea').style.display='block';
+  document.getElementById('doneScreen').style.display='none';
+  renderCard();
+  save();
+  updateStats();
+}
+
+function resetAll(){
+  completedIds=new Set();
+  prevRank=getRank(0);
+  buildDeck();
+  resetCardState();
+  document.getElementById('quizArea').style.display='block';
+  document.getElementById('doneScreen').style.display='none';
+  renderCard();
+  save();
+  updateStats();
+}
+
+function showDone(){
+  document.getElementById('quizArea').style.display='none';
+  const d = document.getElementById('doneScreen');
+  d.style.display='block';
+  const done=getFiltered().filter(c=>completedIds.has(cardId(c))).length;
+  document.getElementById('doneMsg').textContent=
+    `You completed all ${done} blocks. Rank: ${getRank(completedIds.size)}`;
+}
+
+const restored = load();
+buildFilters();
+buildDeck();
+if(restored){
+  document.getElementById('quizArea').style.display='block';
+  document.getElementById('doneScreen').style.display='none';
+}
+renderCard();
+updateStats();
+</script>
+</body>
+</html>
